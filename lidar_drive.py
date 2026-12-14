@@ -8,7 +8,7 @@ import carla
 import imageio_ffmpeg
 import numpy as np
 
-from lidar_navigation import ScanMotion, clearance, local_path, right_turn, split_scan, steering
+from lidar_navigation import ScanMotion, clearance, left_turn, local_path, right_turn, split_scan, steering
 
 
 def audit_target(scan, points, actor, gap):
@@ -90,7 +90,7 @@ def run_drive(folder, live, controller):
             video=imageio_ffmpeg.write_frames(str(folder/"Tesla-approach.mp4"),(1600,900),pix_fmt_in="bgra",fps=10,codec="libx264",quality=8,macro_block_size=1)
             video.send(None);stack.callback(video.close)
             writer=csv.writer(stack.enter_context((folder/"telemetry.csv").open("w",newline="")))
-            writer.writerow("step carla_frame speed_m_s gap_m qnx_state qnx_brake lidar_hits phase yaw_deg post_turn_m steer qnx_ipc contact_frame audit_audi_x audit_audi_y audit_ego_x audit_ego_y audit_heading audit_speed_m_s audit_target_returns audit_range_matches".split())
+            writer.writerow("step carla_frame speed_m_s gap_m qnx_state qnx_brake lidar_hits phase yaw_deg post_turn_m steer qnx_ipc contact_frame audit_audi_x audit_audi_y audit_ego_x audit_ego_y audit_heading audit_speed_m_s audit_target_returns audit_range_matches traffic_brake after_left_m".split())
         motion=ScanMotion()
         walk_step=None
         stage="crossing"
@@ -100,6 +100,9 @@ def run_drive(folder, live, controller):
         route=None
         turn_heading=0.
         post_turn=0.
+        after_left = 0.
+        stop_ticks = 0
+        left_start = None
         audi_rest=None
         child_confirmed = crash_confirmed = blind_child = False
         first_hit=False
@@ -153,11 +156,29 @@ def run_drive(folder, live, controller):
             elif stage=="exit street":
                 if not 74<heading<110: raise RuntimeError("Lost exit street heading")
                 post_turn+=np.linalg.norm(motion.delta)
-                if post_turn>=12 and speed>2.5 and hits==0:
+                # The marked crossing is staged at this distance from the first turn.
+                if post_turn >= 11:
+                    stage = "stop at crossing"
+            elif stage == "stop at crossing":
+                stop_ticks = stop_ticks + 1 if speed < .05 else 0
+                if stop_ticks >= 15:
+                    route = left_turn(points, motion)
+                    if route is None:
+                        raise RuntimeError("Lidar could not locate the far lane for the left turn")
+                    path = local_path(route, motion)
+                    left_start = motion.yaw
+                    stage = "turn left"
+            elif stage == "turn left":
+                turned = math.degrees(motion.yaw - left_start)
+                if abs(turned + 90) < 5 and abs(steering(path)) < .2:
+                    stage = "after left turn"
+            elif stage == "after left turn":
+                after_left += np.linalg.norm(motion.delta)
+                if after_left >= 18 and speed > 2.5 and hits == 0:
                     proc.stdin.write("PAUSE_SENSOR\n");proc.stdin.flush()
                     if receive()!=["SENSOR_PAUSED"]: raise RuntimeError("QNX pause failed")
                     stage="sensor fault"
-                    print(f"{step/10:.1f}s: fault injected after {post_turn:.2f} m on exit street",flush=True)
+                    print(f"{step/10:.1f}s: fault injected {after_left:.2f} m after completing the left turn",flush=True)
             proc.stdin.write(f"{step} {speed:.6f} {gap:.6f} {hits}\n");proc.stdin.flush()
             seq,state,brake,mode,solve,ipc=receive()
             brake=float(brake)
@@ -182,18 +203,20 @@ def run_drive(folder, live, controller):
                 if impact is None: raise RuntimeError("Unexpected obstacle before crash")
                 stage="plan right"
                 audi_rest=lead.get_location()  # audit only
-            target=9.5 if route is None else (4 if stage=="turn right" else 5)
+            target=9.5 if route is None else (4 if stage in ("turn right","turn left") else 5)
             if path is None:
                 steer=float(np.clip(-1.4*motion.yaw-.12*motion.position[1],-.4,.4))
             else: steer=steering(path)
-            throttle=min(.8,max(0,.19+(target-speed)*.18)) if brake==0 else 0
-            car.apply_control(carla.VehicleControl(throttle=throttle,brake=brake,steer=steer))
+            traffic_brake = .65 if stage == "stop at crossing" else 0.
+            applied_brake = max(brake, traffic_brake)
+            throttle=min(.8,max(0,.19+(target-speed)*.18)) if applied_brake==0 else 0
+            car.apply_control(carla.VehicleControl(throttle=throttle,brake=applied_brake,steer=steer))
             # The recorder and independent outcome checks may observe actors.
             # These readings never become steering, speed or obstacle inputs.
             ap=lead.get_location(); pose=car.get_transform()
             if audi_rest is not None and ap.distance(audi_rest)>.20: raise RuntimeError("Audi left its crash site")
             if not live:
-                writer.writerow([step,frame,round(speed,4),round(gap,3),state,brake,hits,stage,round(heading,2),round(post_turn,3),round(steer,3),ipc,impact or "",ap.x,ap.y,pose.location.x,pose.location.y,pose.rotation.yaw,car.get_velocity().length(),target_returns,matches])
+                writer.writerow([step,frame,round(speed,4),round(gap,3),state,brake,hits,stage,round(heading,2),round(post_turn,3),round(steer,3),ipc,impact or "",ap.x,ap.y,pose.location.x,pose.location.y,pose.rotation.yaw,car.get_velocity().length(),target_returns,matches,traffic_brake,round(after_left,3)])
                 video.send(image.raw_data)
             if held > 65 and stage != "sensor fault":
                 raise RuntimeError(f"Tesla still held in {stage}, clearance {gap:.2f}, lidar hits {hits}")
@@ -204,7 +227,7 @@ def run_drive(folder, live, controller):
                 if car.get_velocity().length()>.05: raise RuntimeError("Fault stop audit failed")
                 proc.stdin.write("END\n");proc.stdin.flush()
                 if proc.wait(timeout=8): raise RuntimeError("QNX controller failed")
-                print(f"PASS: persistent wreck, right turn, {post_turn:.2f} m on exit street, QNX fault stop",flush=True)
+                print(f"PASS: crossing stop, left turn, {after_left:.2f} m on the new street, QNX fault stop",flush=True)
                 break
         else: raise RuntimeError(f"Drive timed out during {stage}")
 

@@ -112,6 +112,35 @@ def right_turn(points, height, motion):
     return route @ rotation(motion.yaw).T + motion.position
 
 
+def left_turn(points, motion):
+    """Locate the far edge of the cross street in lidar, then join its outbound lane."""
+    x, y, z = points.T
+    edges = []
+    for side in (-8, -12, -16, -20):
+        band = (abs(y - side) < 2) & (x > 7) & (x < 29) & (z > -1.8) & (z < -.5)
+        if band.sum() < 15:
+            continue
+        floor = np.percentile(z[band], 12)
+        pavement = x[band & (abs(z - floor) < .07)]
+        if len(pavement) >= 10:
+            edges.append(np.percentile(pavement, 98))
+    if len(edges) < 3 or np.ptp(edges) > 5:
+        return None
+    # Transform the far road edge from bumper coordinates to vehicle coordinates
+    # and leave half a lane between the new path and the far curb.
+    exit_x = np.median(edges) + 2.31 - 1.75
+    radius = 11.
+    straight = exit_x + 1.35 - radius
+    if not 1 < straight < 18:
+        return None
+    t = np.linspace(0, math.pi / 2, 80)
+    arc = np.c_[straight - 1.35 + radius * np.sin(t), -radius * (1 - np.cos(t))]
+    approach = np.arange(0, straight, .25)
+    extension = np.c_[np.full(100, exit_x), -radius - np.arange(1,101) * .5]
+    local = np.vstack((np.c_[approach - 1.35, np.zeros_like(approach)], arc, extension))
+    return local @ rotation(motion.yaw).T + motion.position
+
+
 def local_path(route,motion):
     # Follow the path from the rear axle for low-speed steering.
     local=(route-motion.position) @ rotation(motion.yaw)

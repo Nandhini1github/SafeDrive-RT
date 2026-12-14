@@ -354,7 +354,10 @@ def caption_video(folder):
                 action = "Route complete - parking"
             detail = f"{gap:.2f} m to van"
             if row.get("qnx_ipc") == "timeout":
-                detail = "Sensor unavailable   |   QNX reply timeout"
+                detail = "Sensor process timed out"
+            elif float(row.get("traffic_brake") or 0) > 0:
+                action = "Stopping at marked crossing"
+                detail = "Sensor responding"
             elif "lidar_hits" in row:
                 detail = f"{row['phase']} | {row['lidar_hits']} raw lidar hits | {gap:.1f} m" if int(row["lidar_hits"]) else f"{row['phase']} | lidar corridor clear"
             elif row.get("sensor_phase") == "vehicles":

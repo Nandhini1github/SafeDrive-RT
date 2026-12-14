@@ -2,13 +2,24 @@
 
 SafeDrive-RT is an automatic emergency braking simulation. CARLA runs the road scene on Windows. A C++ controller running on QNX 8.0 decides when to brake.
 
-In the main demo, a child steps out from behind a parked vehicle. Later, two moving cars collide and one enters the Tesla's lane. The Tesla stops, takes a right turn, and continues until its QNX sensor process stops replying. The controller detects the timeout and brakes again.
+In the main demo, a child steps out from behind a parked van. Later, two moving cars collide and one enters the Tesla's lane. The Tesla brakes for each hazard. It then takes the right-hand exit, stops at a marked crossing, and turns left. Farther along the new street, its QNX sensor process stops replying and the controller applies the emergency brake.
 
 ## How it works
 
 The Windows program estimates speed and obstacle clearance from raw 3D lidar scans. It sends a sample to the QNX guest for each simulation step. Inside QNX, the controller requests the reading from a separate process using `MsgSend`, `MsgReceive`, and `MsgReply`. A predictive controller selects a brake command and CARLA applies it. The final event pauses the QNX sensor process. CARLA keeps producing scans, but the controller times out waiting for its reply and enters `FAULT`.
 
 The guest logs decisions with `slog2`. The camera recording and CSV let you compare what happened on the road with the command from QNX. Stopping distances and timing measurements describe this simulation in QEMU.
+
+### The two stops at the end
+
+The stop at the sign is scripted using distance measured from lidar scans. QNX is still receiving sensor replies. After the left turn, the car accelerates again before the sensor outage. Here are readings from the December 14 run. Times are measured from the start of the simulation.
+
+| Time | What happens | QNX sensor reply | Emergency brake |
+| --- | --- | --- | --- |
+| 25.5 s | Stopped at the crossing with the regular brake applied | Received | 0% (`SAFE`) |
+| 33.6 s | Left turn complete, driving on the new street | Received | 0% (`SAFE`) |
+| 37.2 s | Sensor process paused 18.0 m past the turn, at a lidar-estimated 12.1 mph | Timeout | 100% (`FAULT`) |
+| 39.2 s | Stopped in the lane | Timeout | 100% (`FAULT`) |
 
 ## Build and run
 
