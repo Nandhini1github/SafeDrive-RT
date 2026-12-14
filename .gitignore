@@ -1,0 +1,7 @@
+# Keep local guest credentials, VM artifacts and binaries out of staging.
+/.ssh-safedrive/
+/qnx-vm/
+/build/
+/hello_qnx
+__pycache__/
+*.pyc

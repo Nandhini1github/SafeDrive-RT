@@ -1,0 +1,210 @@
+"""Three-event CARLA demo using raw lidar and QNX brake commands."""
+import csv
+import math
+import queue
+from contextlib import ExitStack
+
+import carla
+import imageio_ffmpeg
+import numpy as np
+
+from lidar_navigation import ScanMotion, clearance, local_path, right_turn, split_scan, steering
+
+
+def audit_target(scan, points, actor, gap):
+    """Compare observed returns with a simulator box only for the recorded test."""
+    box = actor.bounding_box
+    to_box = (np.asarray(carla.Transform(box.location, box.rotation).get_inverse_matrix())
+              @ np.asarray(actor.get_transform().get_inverse_matrix())
+              @ np.asarray(scan.transform.get_matrix()))
+    center = np.linalg.inv(to_box)[:3,3]
+    extents = np.array([box.extent.x, box.extent.y, box.extent.z]) + .10
+    near = points[np.all(abs(points-center) < np.linalg.norm(extents), axis=1)]
+    inside = np.all(abs(near @ to_box[:3,:3].T + to_box[:3,3]) <= extents, axis=1)
+    observed = near[inside]
+    matched = (abs(observed[:,0]-gap)<.25) & (abs(observed[:,1])<=1.27)
+    return len(observed), int(matched.sum())
+
+
+def run_drive(folder, live, controller):
+    client=carla.Client("127.0.0.1",29100)
+    client.set_timeout(15)
+    world=client.get_world()
+    if client.get_server_version().split("-")[0] not in ("1.0","1.0.0") or world.get_actors().filter("vehicle.*"):
+        raise RuntimeError("Use an empty CARLA 1.0 demo server on port 29100")
+    with ExitStack() as stack:
+        proc,receive=controller(stack,"carla-mpc-outage")
+        weather=world.get_weather()
+        world.set_weather(carla.WeatherParameters(cloudiness=10, precipitation=0, wetness=0,
+            sun_azimuth_angle=135,sun_altitude_angle=48,fog_density=0))
+        stack.callback(world.set_weather,weather)
+        old=world.get_settings()
+        settings=world.get_settings()
+        settings.synchronous_mode=True
+        settings.fixed_delta_seconds=.1
+        world.apply_settings(settings)
+        stack.callback(world.apply_settings,old)
+        spectator=world.get_spectator()
+        stack.callback(spectator.set_transform,spectator.get_transform())
+        library=world.get_blueprint_library()
+
+        def spawn(name,xyz,yaw=0,attrs=None,parent=None,pitch=0):
+            bp=library.find(name)
+            for k,v in (attrs or {}).items(): bp.set_attribute(k,str(v))
+            actor=world.spawn_actor(bp,carla.Transform(carla.Location(*xyz),carla.Rotation(yaw=yaw,pitch=pitch)),attach_to=parent)
+            stack.callback(actor.destroy)
+            return actor
+
+        def listen(actor):
+            q=queue.Queue()
+            actor.listen(q.put)
+            stack.callback(actor.stop)
+            return q
+
+        def sample(q,frame):
+            msg=q.get(timeout=15)
+            while msg.frame<frame: msg=q.get(timeout=15)
+            if msg.frame!=frame: raise RuntimeError("Sensor frame mismatch")
+            return msg
+
+        # Fixed actor marks stage the physical set. The navigator receives
+        # only point coordinates from the ego lidar, in sensor coordinates.
+        car=spawn("vehicle.tesla.model3",(-22.73,28.12,.5),.16,{"color":"12,150,158"})
+        van=spawn("vehicle.sprinter.mercedes",(1.06,31.2,.65))
+        walker=spawn("walker.pedestrian.0050",(5.26,32.89,1),-90)
+        lead=spawn("vehicle.ue4.audi.tt",(23,24.75,.55),.16,{"color":"200,50,30"})
+        rear=spawn("vehicle.tesla.model3",(7,24.70,.55),.16,{"color":"40,70,150"})
+        park=carla.VehicleControl(brake=1,hand_brake=True)
+        for a in (van,lead,rear): a.apply_control(park)
+        contact=listen(spawn("sensor.other.collision",(0,0,0),parent=lead))
+        ego_contact=listen(spawn("sensor.other.collision",(0,0,0),parent=car))
+        for _ in range(15): world.tick()
+        laser=listen(spawn("sensor.lidar.ray_cast",(2.31,0,.9),parent=car,attrs=dict(channels=96,range=55,
+            points_per_second=960000,rotation_frequency=10,upper_fov=28,lower_fov=-30,
+            dropoff_general_rate=0,dropoff_intensity_limit=0,noise_stddev=0)))
+        camera=spawn("sensor.camera.rgb",(-7,0,4),pitch=-16,parent=car,attrs=dict(image_size_x=1600,image_size_y=900,fov=74,enable_dlss="false",lens_k=0,lens_kcube=0))
+        images=listen(camera)
+        if not live:
+            client.start_recorder(str(folder/"carla.log"),True)
+            stack.callback(client.stop_recorder)
+            video=imageio_ffmpeg.write_frames(str(folder/"Tesla-approach.mp4"),(1600,900),pix_fmt_in="bgra",fps=10,codec="libx264",quality=8,macro_block_size=1)
+            video.send(None);stack.callback(video.close)
+            writer=csv.writer(stack.enter_context((folder/"telemetry.csv").open("w",newline="")))
+            writer.writerow("step carla_frame speed_m_s gap_m qnx_state qnx_brake lidar_hits phase yaw_deg post_turn_m steer qnx_ipc contact_frame audit_audi_x audit_audi_y audit_ego_x audit_ego_y audit_heading audit_speed_m_s audit_target_returns audit_range_matches".split())
+        motion=ScanMotion()
+        walk_step=None
+        stage="crossing"
+        held=0
+        child_stop=False
+        crash_start=impact=None
+        route=None
+        turn_heading=0.
+        post_turn=0.
+        audi_rest=None
+        child_confirmed = crash_confirmed = blind_child = False
+        first_hit=False
+        occluded=False
+        for step in range(520):
+            frame=world.tick()
+            scan=sample(laser,frame)
+            image=sample(images,frame)
+            spectator.set_transform(camera.get_transform())
+            points=np.frombuffer(scan.raw_data,np.float32).reshape(-1,4)[:,:3]
+            speed=motion.update(points)
+            obstacles,height=split_scan(points)
+            # The pedestrian and crash actors follow the scenario clock. Their
+            # state and contact callbacks are never passed to the ego planner.
+            if walk_step is None and motion.position[0]>7:
+                walk_step=step
+            if walk_step is not None and step-walk_step<38:
+                walker.apply_control(carla.WalkerControl(direction=carla.Vector3D(y=-1),speed=2.7))
+            elif walk_step is not None and step-walk_step==38: walker.apply_control(carla.WalkerControl())
+            if stage=="approach crash" and crash_start is None and motion.position[0]>23:
+                crash_start=frame
+                for a in (lead,rear): a.apply_control(carla.VehicleControl())
+            while not contact.empty():
+                event=contact.get_nowait()
+                if event.other_actor.id==rear.id and impact is None: impact=event.frame
+            if crash_start and impact is None:
+                lead.set_target_velocity(carla.Vector3D(x=8))
+                rear.set_target_velocity(carla.Vector3D(x=14))
+            if impact is not None:
+                rear.apply_control(park)
+                if frame-impact<9: lead.set_target_velocity(carla.Vector3D(x=4,y=2.8))
+                else: lead.apply_control(park)
+            if not ego_contact.empty(): raise RuntimeError(f"Ego collision at step {step}: {ego_contact.get().other_actor.type_id}")
+            if stage=="plan right":
+                route=right_turn(points,height,motion)
+                if route is not None:
+                    turn_heading=motion.yaw
+                    stage="turn right"
+                    print(f"{step/10:.1f}s: right-hand exit measured in lidar",flush=True)
+            path=local_path(route,motion) if route is not None else None
+            if stage=="plan right" and held>=15:
+                raise RuntimeError("No observed right-hand road opening at the crash stop")
+            horizon= min(22.,max(5.,speed*1.9+5)) if path is None else max(6.,speed*1.4+3)
+            gap,hits=clearance(obstacles,path,horizon,1.27 if path is None else 1.14)
+            if stage=="crossing":
+                if walk_step is not None and step>walk_step+1 and not first_hit and hits==0: occluded=True
+                first_hit |= hits>0
+            heading=math.degrees(motion.yaw-turn_heading)
+            if stage=="turn right" and abs(heading-90)<5 and abs(steering(path))<.2:
+                stage="exit street"
+            elif stage=="exit street":
+                if not 74<heading<110: raise RuntimeError("Lost exit street heading")
+                post_turn+=np.linalg.norm(motion.delta)
+                if post_turn>=12 and speed>2.5 and hits==0:
+                    proc.stdin.write("PAUSE_SENSOR\n");proc.stdin.flush()
+                    if receive()!=["SENSOR_PAUSED"]: raise RuntimeError("QNX pause failed")
+                    stage="sensor fault"
+                    print(f"{step/10:.1f}s: fault injected after {post_turn:.2f} m on exit street",flush=True)
+            proc.stdin.write(f"{step} {speed:.6f} {gap:.6f} {hits}\n");proc.stdin.flush()
+            seq,state,brake,mode,solve,ipc=receive()
+            brake=float(brake)
+            if int(seq)!=step or not 0<=brake<=1: raise RuntimeError("Invalid QNX response")
+            if stage=="sensor fault":
+                if (state,brake,ipc)!=("FAULT",1.,"timeout"): raise RuntimeError("Unsafe sensor timeout response")
+            elif ipc!="reply" or state=="FAULT": raise RuntimeError("Unexpected QNX sensor fault")
+            held=held+1 if speed<.05 and brake>0 else 0
+            target_actor = walker if stage=="crossing" else lead
+            target_returns, matches = audit_target(scan, points, target_actor, gap)
+            if stage=="crossing":
+                blind_child |= (walk_step is not None and walker.get_velocity().length()>.1
+                                and not first_hit and target_returns==0)
+                child_confirmed |= (brake>0 and speed>1 and matches>0)
+            if stage=="approach crash":
+                crash_confirmed |= (impact is not None and brake>0 and speed>1 and matches>0)
+            if stage=="crossing" and held>=8: child_stop=True
+            if stage=="crossing" and child_stop and state=="SAFE":
+                if not (occluded and first_hit): raise RuntimeError("Child crossing missing")
+                stage="approach crash"
+            if stage=="approach crash" and held>=10:
+                if impact is None: raise RuntimeError("Unexpected obstacle before crash")
+                stage="plan right"
+                audi_rest=lead.get_location()  # audit only
+            target=9.5 if route is None else (4 if stage=="turn right" else 5)
+            if path is None:
+                steer=float(np.clip(-1.4*motion.yaw-.12*motion.position[1],-.4,.4))
+            else: steer=steering(path)
+            throttle=min(.8,max(0,.19+(target-speed)*.18)) if brake==0 else 0
+            car.apply_control(carla.VehicleControl(throttle=throttle,brake=brake,steer=steer))
+            # The recorder and independent outcome checks may observe actors.
+            # These readings never become steering, speed or obstacle inputs.
+            ap=lead.get_location(); pose=car.get_transform()
+            if audi_rest is not None and ap.distance(audi_rest)>.20: raise RuntimeError("Audi left its crash site")
+            if not live:
+                writer.writerow([step,frame,round(speed,4),round(gap,3),state,brake,hits,stage,round(heading,2),round(post_turn,3),round(steer,3),ipc,impact or "",ap.x,ap.y,pose.location.x,pose.location.y,pose.rotation.yaw,car.get_velocity().length(),target_returns,matches])
+                video.send(image.raw_data)
+            if held > 65 and stage != "sensor fault":
+                raise RuntimeError(f"Tesla still held in {stage}, clearance {gap:.2f}, lidar hits {hits}")
+            if step%20==0: print(step,stage,round(speed,2),round(gap,2),hits,state,round(heading,1),flush=True)
+            if stage=="sensor fault" and held>=12:
+                if not (blind_child and child_confirmed and crash_confirmed):
+                    raise RuntimeError(f"Target audit failed: occlusion={blind_child}, child={child_confirmed}, crash={crash_confirmed}")
+                if car.get_velocity().length()>.05: raise RuntimeError("Fault stop audit failed")
+                proc.stdin.write("END\n");proc.stdin.flush()
+                if proc.wait(timeout=8): raise RuntimeError("QNX controller failed")
+                print(f"PASS: persistent wreck, right turn, {post_turn:.2f} m on exit street, QNX fault stop",flush=True)
+                break
+        else: raise RuntimeError(f"Drive timed out during {stage}")
+
