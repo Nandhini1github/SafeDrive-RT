@@ -1,18 +1,12 @@
 param(
-    [ValidateSet('all','clear','approach','missing','stale')]
-    [string]$Scenario = 'all',
+    [ValidateSet('approach','stale')]
+    [string]$Scenario = 'stale',
     [switch]$Trace,
     [switch]$Ipc,
     [switch]$Timing
 )
 $ErrorActionPreference = 'Stop'
-if ($Timing -and !$Ipc) { throw 'Use -Ipc with -Timing for guest timing measurements.' }
-$program = 'safedrive_sim'
-if ($Ipc) {
-    $program = 'safedrive_ipc'
-    if (!$PSBoundParameters.ContainsKey('Scenario')) { $Scenario = 'stale' }
-    if ($Scenario -notin 'approach','stale') { throw 'IPC scenarios are approach and stale.' }
-}
+$program = 'safedrive_ipc'
 $binary = Join-Path $PSScriptRoot "build\$program"
 if (!(Test-Path -LiteralPath $binary)) { throw 'Run .\build-sim.cmd first.' }
 $auth = Join-Path $PSScriptRoot '.ssh-safedrive'

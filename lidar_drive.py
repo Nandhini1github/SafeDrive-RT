@@ -26,7 +26,7 @@ def audit_target(scan, points, actor, gap):
     return len(observed), int(matched.sum())
 
 
-def run_drive(folder, live, controller, ego_id, video_name):
+def run_drive(folder, live, controller, video_name):
     client=carla.Client("127.0.0.1",29100)
     client.set_timeout(15)
     world=client.get_world()
@@ -69,7 +69,7 @@ def run_drive(folder, live, controller, ego_id, video_name):
 
         # Fixed actor marks stage the physical set. The navigator receives
         # only point coordinates from the ego lidar, in sensor coordinates.
-        car=spawn(ego_id,(-22.73,28.12,.5),.16,{"color":"12,150,158"})
+        car=spawn("vehicle.ue4.ford.mustang",(-22.73,28.12,.5),.16,{"color":"12,150,158"})
         van=spawn("vehicle.sprinter.mercedes",(1.06,31.2,.65))
         walker=spawn("walker.pedestrian.0050",(5.26,32.89,1),-90)
         lead=spawn("vehicle.ue4.audi.tt",(23,24.75,.55),.16,{"color":"200,50,30"})
@@ -79,7 +79,7 @@ def run_drive(folder, live, controller, ego_id, video_name):
         contact=listen(spawn("sensor.other.collision",(0,0,0),parent=lead))
         ego_contact=listen(spawn("sensor.other.collision",(0,0,0),parent=car))
         for _ in range(15): world.tick()
-        mount_x = car.bounding_box.location.x + car.bounding_box.extent.x + .03 if ego_id != "vehicle.tesla.model3" else 2.31
+        mount_x = car.bounding_box.location.x + car.bounding_box.extent.x + .03
         print(f"Ego: {car.type_id}, lidar mount {mount_x:.2f} m forward", flush=True)
         laser=listen(spawn("sensor.lidar.ray_cast",(mount_x,0,.9),parent=car,attrs=dict(channels=96,range=55,
             points_per_second=960000,rotation_frequency=10,upper_fov=28,lower_fov=-30,

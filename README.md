@@ -72,7 +72,5 @@ Each recording has its own `build/Mustang-sensor-outage-...` folder. Open `capti
 | --- | --- |
 | `safedrive_ipc.cpp` | QNX processes, request timeouts, brake decisions, and guest logging |
 | `aeb.hpp` and `brake_mpc.hpp` | Collision-risk thresholds and predictive brake selection |
-| `carla_mustang.py` | Starts the demo with the Ford Mustang |
-| `carla_tesla.py` | Shared Windows runner, guest connection, and recording |
+| `carla_mustang.py` | Starts the Mustang drive, connects to QNX, and captions the recording |
 | `lidar_drive.py` and `lidar_navigation.py` | Raw lidar processing, driving, and scenario checks |
-| `safedrive_sim.cpp` | Standalone QNX baseline for clear, approaching, missing, and stale readings |
