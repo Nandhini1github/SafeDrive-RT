@@ -4,7 +4,7 @@ An Automotive & Mobility submission for the [2026 QNX Global Hackathon](https://
 
 SafeDrive-RT is an automatic emergency braking simulation. CARLA runs the road scene on Windows. A C++ controller running on QNX 8.0 decides when to brake.
 
-The recorded drive follows a Ford Mustang through three events. It brakes for a child crossing from behind a parked van. Once the child reaches the median, two moving cars enter the left lane and collide. The Mustang brakes for the struck Audi, clears the wreck, and continues through the crosswalk into a left turn. On the new street, the QNX sensor process stops replying and the Mustang makes its final stop.
+The recorded drive follows a Ego vehicle (Ford Mustang) through three events. It brakes for a child crossing from behind a parked van. Once the child reaches the median, two moving cars enter the left lane and collide. The ego vehicle brakes for the struck target vehicle, clears the wreck, and continues through the crosswalk into a left turn. On the new street, the QNX sensor process stops replying and the ego vehicle makes its final stop.
 
 [Watch the demo (MP4, 1 min 24 s)](https://github.com/Nandhini1github/SafeDrive-RT/releases/download/mustang-20261215-0142/SafeDrive-RT.mp4) · [View the telemetry](demo/mustang-20261215-0142/telemetry.csv)
 
@@ -19,9 +19,9 @@ The guest logs decisions with `slog2`. The desktop recording shows CARLA and the
 | Simulation time | Result |
 | --- | --- |
 | 3.9 s | The child emerges from behind the van. QNX commands full braking at 18.2 mph with 8.50 m of lidar clearance. |
-| 6.0 to 8.7 s | The Mustang is stopped. The child reaches the median at 6.5 s. Braking releases at 8.6 s, and the two traffic cars enter the left lane at 8.7 s. |
-| 12.8 to 15.0 s | After the crash, QNX commands 50% braking at 19.3 mph. The command reaches 100% at 13.6 s. The Mustang is stopped by 15.0 s. |
-| 17.6 to 36.0 s | QNX releases the brake. The Mustang clears the wreck, takes the right exit and turns left onto the new street. |
+| 6.0 to 8.7 s | The ego vehicle is stopped. The child reaches the median at 6.5 s. Braking releases at 8.6 s, and the two traffic cars enter the left lane at 8.7 s. |
+| 12.8 to 15.0 s | After the crash, QNX commands 50% braking at 19.3 mph. The command reaches 100% at 13.6 s. The ego vehicle is stopped by 15.0 s. |
+| 17.6 to 36.0 s | QNX releases the brake. The ego vehicle clears the wreck, takes the right exit and turns left onto the new street. |
 | 36.2 s | The sensor process pauses 18.23 m past the turn. At 11.8 mph the request times out. QNX enters `FAULT` and commands 100% braking. |
 | 38.0 s | QNX logs 0.0 mph with the fault still active. The drive passes its checks and ends after 384 steps. |
 
