@@ -4,7 +4,9 @@ An Automotive & Mobility submission for the [2026 QNX Global Hackathon](https://
 
 SafeDrive-RT is an automatic emergency braking simulation. CARLA runs the road scene on Windows. A C++ controller running on QNX 8.0 decides when to brake.
 
-In the main demo, a child steps out from behind a parked van. Later, two moving cars collide and one enters the Tesla's lane. The Tesla brakes for each hazard. It then takes the right-hand exit, stops at a marked crossing, and turns left. Farther along the new street, its QNX sensor process stops replying and the controller applies the emergency brake.
+In the main demo, a child steps out from behind a parked van. Later, two moving cars collide and one enters the Ford Mustang's lane. The Mustang brakes for each hazard. It then takes the right-hand exit, stops at a marked crossing, and turns left. Farther along the new street, its QNX sensor process stops replying and the controller applies the emergency brake.
+
+The Mustang starts braking for the child at 3.9 s and for the struck Audi at 12.9 s. The recording pairs the road scene with speed and QNX brake readings. [Watch the 43-second drive](demo/mustang-2026-12-15/captioned.mp4) · [View the telemetry](demo/mustang-2026-12-15/telemetry.csv)
 
 ## How it works
 
@@ -14,14 +16,14 @@ The guest logs decisions with `slog2`. The camera recording and CSV let you comp
 
 ### The two stops at the end
 
-The stop at the sign is scripted using distance measured from lidar scans. QNX is still receiving sensor replies. After the left turn, the car accelerates again before the sensor outage. Here are readings from the December 14 run. Times are measured from the start of the simulation.
+The stop at the sign is scripted using distance measured from lidar scans. QNX is still receiving sensor replies. After the left turn, the car accelerates again before the sensor outage. The table shows readings from the December 15 Mustang run. Times are measured from the start of the simulation.
 
 | Time | What happens | QNX sensor reply | Emergency brake |
 | --- | --- | --- | --- |
-| 25.5 s | Stopped at the crossing with the regular brake applied | Received | 0% (`SAFE`) |
-| 33.6 s | Left turn complete, driving on the new street | Received | 0% (`SAFE`) |
-| 37.2 s | Sensor process paused 18.0 m past the turn, at a lidar-estimated 12.1 mph | Timeout | 100% (`FAULT`) |
-| 39.2 s | Stopped in the lane | Timeout | 100% (`FAULT`) |
+| 28.0 s | Stopped at the crossing with the regular brake applied | Received | 0% (`SAFE`) |
+| 37.4 s | Left turn complete, driving on the new street | Received | 0% (`SAFE`) |
+| 41.2 s | Sensor process paused 18.14 m past the turn, at a lidar-estimated 11.3 mph | Timeout | 100% (`FAULT`) |
+| 43.3 s | Stopped in the lane | Timeout | 100% (`FAULT`) |
 
 ## Build and run
 
@@ -59,10 +61,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Watch-QNX.ps1
 6. Back in the first terminal, run the three-event drive:
 
 ~~~powershell
-.\build\carla-env\Scripts\python.exe -Bu .\carla_tesla.py --scenario sensor-outage
+.\build\carla-env\Scripts\python.exe -Bu .\carla_mustang.py --scenario sensor-outage
 ~~~
 
-Each recording has its own `build/Tesla-sensor-outage-...` folder. Open `captioned.mp4` for the road scene with brake readings, or `telemetry.csv` for the measurements. Compare the `qnx_state`, `qnx_brake`, and `qnx_ipc` columns at the final stop. The expected transition is a sensor reply while driving, followed by a timeout, `FAULT` and a full brake command.
+Each recording has its own `build/Mustang-sensor-outage-...` folder. Open `captioned.mp4` for the road scene with brake readings, or `telemetry.csv` for the measurements. Compare the `qnx_state`, `qnx_brake`, and `qnx_ipc` columns at the final stop. The expected transition is a sensor reply while driving, followed by a timeout, `FAULT` and a full brake command.
 
 ## Source files
 
@@ -70,6 +72,7 @@ Each recording has its own `build/Tesla-sensor-outage-...` folder. Open `caption
 | --- | --- |
 | `safedrive_ipc.cpp` | QNX processes, request timeouts, brake decisions, and guest logging |
 | `aeb.hpp` and `brake_mpc.hpp` | Collision-risk thresholds and predictive brake selection |
-| `carla_tesla.py` | Windows entry point, guest connection, and recording |
+| `carla_mustang.py` | Starts the demo with the Ford Mustang |
+| `carla_tesla.py` | Shared Windows runner, guest connection, and recording |
 | `lidar_drive.py` and `lidar_navigation.py` | Raw lidar processing, driving, and scenario checks |
 | `safedrive_sim.cpp` | Standalone QNX baseline for clear, approaching, missing, and stale readings |

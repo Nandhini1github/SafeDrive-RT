@@ -1,4 +1,4 @@
-"""Local Tesla motion and route planning from ordinary XYZI lidar returns."""
+"""Local vehicle motion and route planning from ordinary XYZI lidar returns."""
 import math
 
 import numpy as np
@@ -12,7 +12,8 @@ def rotation(yaw):
 
 class ScanMotion:
     """Register consecutive scans on upright structure above traffic height."""
-    def __init__(self):
+    def __init__(self, mount_x):
+        self.mount_x = mount_x
         self.previous = None
         self.delta = np.zeros(2)
         self.dyaw = 0.0
@@ -20,9 +21,9 @@ class ScanMotion:
         self.yaw = 0.0
 
     def update(self, points):
-        # The bumper sensor is 2.31 m ahead of the vehicle origin.
+        # Transform bumper sensor points into vehicle coordinates.
         xy = points[(points[:, 2] > 2.0) & (points[:, 2] < 9), :2].copy()
-        xy[:, 0] += 2.31
+        xy[:, 0] += self.mount_x
         _, indices = np.unique(np.floor(xy / .18).astype(int), axis=0, return_index=True)
         xy = xy[indices]
         if len(xy) < 60:
@@ -98,7 +99,7 @@ def right_turn(points, height, motion):
     if len(edges)<2 or np.ptp(edges)>3:
         return None
     # Target the first right-hand lane inside the observed road edge.
-    exit_x = np.median(edges) + 3.6 + 2.31
+    exit_x = np.median(edges) + 3.6 + motion.mount_x
     radius = np.clip(exit_x+1.35,5.3,8.0)
     lead = exit_x+1.35-radius
     if lead < -1.5 or lead>10:
@@ -128,7 +129,7 @@ def left_turn(points, motion):
         return None
     # Transform the far road edge from bumper coordinates to vehicle coordinates
     # and leave half a lane between the new path and the far curb.
-    exit_x = np.median(edges) + 2.31 - 1.75
+    exit_x = np.median(edges) + motion.mount_x - 1.75
     radius = 11.
     straight = exit_x + 1.35 - radius
     if not 1 < straight < 18:
@@ -157,7 +158,7 @@ def steering(path):
     return float(np.clip(math.atan2(2*2.88*y,x*x+y*y)/math.radians(35),-1,1))
 
 
-def clearance(obstacles, path, horizon, width):
+def clearance(obstacles, path, horizon, width, mount_x):
     if path is None:
         x,y=obstacles.T
         valid=(x>.05)&(x<horizon)&(abs(y)<width)
@@ -166,7 +167,7 @@ def clearance(obstacles, path, horizon, width):
     # front overhang as the nose swings outward around the corner.
     tangent=np.gradient(path,axis=0)
     tangent/=np.maximum(np.linalg.norm(tangent,axis=1)[:,None],1e-5)
-    bumper=path+3.66*tangent-[2.31,0.]
+    bumper=path+(1.35+mount_x)*tangent-[mount_x,0.]
     along=np.r_[0,np.cumsum(np.linalg.norm(np.diff(bumper,axis=0),axis=1))]
     active=along<horizon
     if not len(obstacles): return 50.,0

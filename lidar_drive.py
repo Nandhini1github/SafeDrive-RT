@@ -26,7 +26,7 @@ def audit_target(scan, points, actor, gap):
     return len(observed), int(matched.sum())
 
 
-def run_drive(folder, live, controller):
+def run_drive(folder, live, controller, ego_id, video_name):
     client=carla.Client("127.0.0.1",29100)
     client.set_timeout(15)
     world=client.get_world()
@@ -69,7 +69,7 @@ def run_drive(folder, live, controller):
 
         # Fixed actor marks stage the physical set. The navigator receives
         # only point coordinates from the ego lidar, in sensor coordinates.
-        car=spawn("vehicle.tesla.model3",(-22.73,28.12,.5),.16,{"color":"12,150,158"})
+        car=spawn(ego_id,(-22.73,28.12,.5),.16,{"color":"12,150,158"})
         van=spawn("vehicle.sprinter.mercedes",(1.06,31.2,.65))
         walker=spawn("walker.pedestrian.0050",(5.26,32.89,1),-90)
         lead=spawn("vehicle.ue4.audi.tt",(23,24.75,.55),.16,{"color":"200,50,30"})
@@ -79,7 +79,9 @@ def run_drive(folder, live, controller):
         contact=listen(spawn("sensor.other.collision",(0,0,0),parent=lead))
         ego_contact=listen(spawn("sensor.other.collision",(0,0,0),parent=car))
         for _ in range(15): world.tick()
-        laser=listen(spawn("sensor.lidar.ray_cast",(2.31,0,.9),parent=car,attrs=dict(channels=96,range=55,
+        mount_x = car.bounding_box.location.x + car.bounding_box.extent.x + .03 if ego_id != "vehicle.tesla.model3" else 2.31
+        print(f"Ego: {car.type_id}, lidar mount {mount_x:.2f} m forward", flush=True)
+        laser=listen(spawn("sensor.lidar.ray_cast",(mount_x,0,.9),parent=car,attrs=dict(channels=96,range=55,
             points_per_second=960000,rotation_frequency=10,upper_fov=28,lower_fov=-30,
             dropoff_general_rate=0,dropoff_intensity_limit=0,noise_stddev=0)))
         camera=spawn("sensor.camera.rgb",(-7,0,4),pitch=-16,parent=car,attrs=dict(image_size_x=1600,image_size_y=900,fov=74,enable_dlss="false",lens_k=0,lens_kcube=0))
@@ -87,11 +89,11 @@ def run_drive(folder, live, controller):
         if not live:
             client.start_recorder(str(folder/"carla.log"),True)
             stack.callback(client.stop_recorder)
-            video=imageio_ffmpeg.write_frames(str(folder/"Tesla-approach.mp4"),(1600,900),pix_fmt_in="bgra",fps=10,codec="libx264",quality=8,macro_block_size=1)
+            video=imageio_ffmpeg.write_frames(str(folder/video_name),(1600,900),pix_fmt_in="bgra",fps=10,codec="libx264",quality=8,macro_block_size=1)
             video.send(None);stack.callback(video.close)
             writer=csv.writer(stack.enter_context((folder/"telemetry.csv").open("w",newline="")))
             writer.writerow("step carla_frame speed_m_s gap_m qnx_state qnx_brake lidar_hits phase yaw_deg post_turn_m steer qnx_ipc contact_frame audit_audi_x audit_audi_y audit_ego_x audit_ego_y audit_heading audit_speed_m_s audit_target_returns audit_range_matches traffic_brake after_left_m".split())
-        motion=ScanMotion()
+        motion=ScanMotion(mount_x)
         walk_step=None
         stage="crossing"
         held=0
@@ -146,7 +148,7 @@ def run_drive(folder, live, controller):
             if stage=="plan right" and held>=15:
                 raise RuntimeError("No observed right-hand road opening at the crash stop")
             horizon= min(22.,max(5.,speed*1.9+5)) if path is None else max(6.,speed*1.4+3)
-            gap,hits=clearance(obstacles,path,horizon,1.27 if path is None else 1.14)
+            gap,hits=clearance(obstacles,path,horizon,1.27 if path is None else 1.14, mount_x)
             if stage=="crossing":
                 if walk_step is not None and step>walk_step+1 and not first_hit and hits==0: occluded=True
                 first_hit |= hits>0
@@ -219,7 +221,7 @@ def run_drive(folder, live, controller):
                 writer.writerow([step,frame,round(speed,4),round(gap,3),state,brake,hits,stage,round(heading,2),round(post_turn,3),round(steer,3),ipc,impact or "",ap.x,ap.y,pose.location.x,pose.location.y,pose.rotation.yaw,car.get_velocity().length(),target_returns,matches,traffic_brake,round(after_left,3)])
                 video.send(image.raw_data)
             if held > 65 and stage != "sensor fault":
-                raise RuntimeError(f"Tesla still held in {stage}, clearance {gap:.2f}, lidar hits {hits}")
+                raise RuntimeError(f"Ego car still held in {stage}, clearance {gap:.2f}, lidar hits {hits}")
             if step%20==0: print(step,stage,round(speed,2),round(gap,2),hits,state,round(heading,1),flush=True)
             if stage=="sensor fault" and held>=12:
                 if not (blind_child and child_confirmed and crash_confirmed):

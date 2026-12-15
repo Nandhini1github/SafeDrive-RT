@@ -7,7 +7,7 @@ import carla
 
 
 class Crossing:
-    def __init__(self, world, stack):
+    def __init__(self, world, stack, ego_id):
         road = world.get_map()
         lane = road.get_waypoint_xodr(20, -2, 6.0)
         if "Town10HD" not in road.name or lane is None or lane.get_right_lane().lane_width < 2.4:
@@ -22,7 +22,7 @@ class Crossing:
 
         def spawn(model, along, across, height, yaw_offset=0, owner=stack):
             blueprint = library.find(model)
-            if model == "vehicle.tesla.model3":
+            if model == ego_id:
                 blueprint.set_attribute("color", "12,150,158")
             position = self.origin + self.forward * along + self.right * across
             position.z += height
@@ -31,7 +31,7 @@ class Crossing:
             owner.callback(actor.destroy)
             return actor
 
-        self.car = spawn("vehicle.tesla.model3", 0, 0, 0.5)
+        self.car = spawn(ego_id, 0, 0, 0.5)
         # Town10HD has a parked bus just beyond this crossing in CARLA 1.0.
         van = spawn("vehicle.sprinter.mercedes", self.cross_x - 4.2, parking_center, 0.65)
         van.apply_control(carla.VehicleControl(hand_brake=True))

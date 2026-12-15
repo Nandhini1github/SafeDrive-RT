@@ -80,15 +80,15 @@ def straight_pairs(road_map):
             yield start, parked
 
 
-def spawn_pair(world, stack):
+def spawn_pair(world, stack, ego_id):
     library = world.get_blueprint_library()
-    tesla = library.find("vehicle.tesla.model3")
-    tesla.set_attribute("role_name", "safedrive_tesla")
-    if tesla.has_attribute("color"):
-        tesla.set_attribute("color", "12,150,158")
+    ego = library.find(ego_id)
+    ego.set_attribute("role_name", "safedrive_ego")
+    if ego.has_attribute("color"):
+        ego.set_attribute("color", "12,150,158")
     van = library.find("vehicle.sprinter.mercedes")
     for start, parked in straight_pairs(world.get_map()):
-        car = world.try_spawn_actor(tesla, start)
+        car = world.try_spawn_actor(ego, start)
         if car is None:
             continue
         target = world.try_spawn_actor(van, parked)
@@ -133,10 +133,10 @@ class LaneFollower:
         return max(-1.0, min(1.0, math.atan(2.7 * curvature) / math.radians(35)))
 
 
-def run(folder, curbside=False, crossings=1, live=False, rules=False, crash_route=False, outage=False):
+def run(folder, curbside=False, crossings=1, live=False, rules=False, crash_route=False, outage=False, ego_id="vehicle.tesla.model3"):
     if outage:
         from lidar_drive import run_drive
-        return run_drive(folder, live, controller)
+        return run_drive(folder, live, controller, ego_id, camera_filename(ego_id))
     client = carla.Client("127.0.0.1", 29100)
     client.set_timeout(12)
     world = client.get_world()
@@ -156,9 +156,9 @@ def run(folder, curbside=False, crossings=1, live=False, rules=False, crash_rout
         stack.callback(world.apply_settings, original)
         spectator = world.get_spectator()
         stack.callback(spectator.set_transform, spectator.get_transform())
-        crossing = Crossing(world, stack) if curbside else None
+        crossing = Crossing(world, stack, ego_id) if curbside else None
         crash = LeftLaneCrash(world, stack) if crash_route else None
-        car, target = (crossing.car, crossing.walker) if crossing else spawn_pair(world, stack)
+        car, target = (crossing.car, crossing.walker) if crossing else spawn_pair(world, stack, ego_id)
         for _ in range(12):
             world.tick()
         axis = car.get_transform().get_forward_vector()
@@ -180,7 +180,7 @@ def run(folder, curbside=False, crossings=1, live=False, rules=False, crash_rout
         if not live:
             client.start_recorder(str(folder / "carla.log"), True)
             stack.callback(client.stop_recorder)
-            video = imageio_ffmpeg.write_frames(str(folder / "Tesla-approach.mp4"), SIZE, pix_fmt_in="bgra",
+            video = imageio_ffmpeg.write_frames(str(folder / camera_filename(ego_id)), SIZE, pix_fmt_in="bgra",
                                                 fps=10, codec="libx264", quality=8, macro_block_size=1)
             video.send(None)
             stack.callback(video.close)
@@ -257,7 +257,7 @@ def run(folder, curbside=False, crossings=1, live=False, rules=False, crash_rout
                 resumed = True
                 follower = LaneFollower(world.get_map().get_waypoint(car.get_location()), straight_junction=crash_route)
                 cruise = 11.2 if crash else 5.0
-                print(f"{i*STEP:.1f}s  Tesla moving again after QNX brake release. Following the lane.", flush=True)
+                print(f"{i*STEP:.1f}s  Ego car moving again after QNX brake release. Following the lane.", flush=True)
             throttle_limit = 0.85 if crash and resumed else 0.5
             throttle = min(throttle_limit, max(0, 0.2 + (cruise - speed) * 0.15)) if brake == 0 else 0
             steer = follower.steer(car) if follower else 0.0
@@ -295,7 +295,7 @@ def run(folder, curbside=False, crossings=1, live=False, rules=False, crash_rout
                 if not (crash.parked and nearest_struck and gap > 0 and state == "BRAKE"):
                     raise RuntimeError("Second standstill lacks confirmed struck-vehicle clearance")
                 crash.verified = True
-                print(f"Tesla stopped again. Lidar clearance {gap:.2f} m, target intrusion {intrusion:.2f} m.", flush=True)
+                print(f"Ego car stopped again. Lidar clearance {gap:.2f} m, target intrusion {intrusion:.2f} m.", flush=True)
                 if not live:
                     break
             if not crash and not live and resumed and crossing_gap <= -5 and speed > 0.5:
@@ -311,13 +311,13 @@ def run(folder, curbside=False, crossings=1, live=False, rules=False, crash_rout
                         crossing_number += 1
                         pass_start = i + 1
                         crossing.start_crossing(pass_start + 20)
-                        print(f"Pedestrian {crossing_number} at the curb. Tesla holding brake.", flush=True)
+                        print(f"Pedestrian {crossing_number} at the curb. Ego car holding brake.", flush=True)
                         continue
                 stop_clearance = clearance
                 if not live and not lidar_resume:
                     break
                 crossing_complete = True
-                print("Tesla stopped. QNX requires three simulated seconds of clear lidar before release.", flush=True)
+                print("Ego car stopped. QNX requires three simulated seconds of clear lidar before release.", flush=True)
             time.sleep(max(0, STEP - (time.monotonic() - wall)))
         # CARLA speed varies with drivetrain dynamics. A warning may legitimately clear.
         warned_before_brake = "BRAKE" in states and "WARNING" in states[:states.index("BRAKE")]
@@ -337,7 +337,16 @@ def run(folder, curbside=False, crossings=1, live=False, rules=False, crash_rout
             print(f"PASS: initial stop clearance {stop_clearance:.2f} m; {i+1} synchronized camera frames.", flush=True)
 
 
-def caption_video(folder):
+def vehicle_label(ego_id):
+    return {"vehicle.kia.niro": "Kia", "vehicle.tesla.model3": "Tesla",
+            "vehicle.ue4.ford.mustang": "Mustang"}[ego_id]
+
+
+def camera_filename(ego_id):
+    return f"{vehicle_label(ego_id)}-approach.mp4"
+
+
+def caption_video(folder, ego_id):
     def stamp(tenths):
         seconds, tenth = divmod(tenths, 10)
         return f"00:{seconds // 60:02}:{seconds % 60:02},{tenth}00"
@@ -374,14 +383,14 @@ def caption_video(folder):
             subs.write(f"{i+1}\n{stamp(i)} --> {stamp(i+1)}\nQNX   {row['qnx_state']}   |   {action}\n"
                        f"{speed:.1f} mph    |    {detail}\n\n")
     style = "Alignment=8,MarginV=10,FontName=Arial,Fontsize=15,PrimaryColour=&H00EEFFCD,BorderStyle=3,OutlineColour=&H001E1812"
-    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-i", "Tesla-approach.mp4", "-vf",
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-i", camera_filename(ego_id), "-vf",
                     f"subtitles=readings.srt:force_style='{style}'", "-c:v", "libx264", "-crf", "18",
                     "-pix_fmt", "yuv420p", "-movflags", "+faststart", "captioned.mp4"], cwd=folder, check=True)
-    print("Clean camera recording:", folder / "Tesla-approach.mp4", flush=True)
+    print("Clean camera recording:", folder / camera_filename(ego_id), flush=True)
     print("Captioned copy:", folder / "captioned.mp4", flush=True)
 
 
-if __name__ == "__main__":
+def main(ego_id="vehicle.tesla.model3"):
     parser = argparse.ArgumentParser()
     parser.add_argument("--scenario", choices=["approach", "curbside", "two-hazards", "sensor-outage"], default="approach")
     parser.add_argument("--rules", action="store_true", help="use the rule-based reference for the single curbside run")
@@ -396,11 +405,14 @@ if __name__ == "__main__":
         parser.error("sensor-outage uses the QNX MPC controller")
     crash_route = args.scenario in ("two-hazards", "sensor-outage")
     if args.live:
-        run(None, curbside=True, live=True, rules=args.rules, crash_route=crash_route, outage=outage)
+        run(None, curbside=True, live=True, rules=args.rules, crash_route=crash_route, outage=outage, ego_id=ego_id)
         raise SystemExit(0)
-    folder = ROOT / "build" / (f"Tesla-{args.scenario}-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
+    folder = ROOT / "build" / (f"{vehicle_label(ego_id)}-{args.scenario}-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
     folder.mkdir(parents=True)
     print("Recording to", folder, flush=True)
     os.chdir(folder)
-    run(folder, args.scenario != "approach", args.crossings, rules=args.rules, crash_route=crash_route, outage=outage)
-    caption_video(folder)
+    run(folder, args.scenario != "approach", args.crossings, rules=args.rules, crash_route=crash_route, outage=outage, ego_id=ego_id)
+    caption_video(folder, ego_id)
+
+if __name__ == "__main__":
+    main()
