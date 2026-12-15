@@ -1,5 +1,7 @@
 # SafeDrive-RT
 
+An Automotive & Mobility submission for the [2026 QNX Global Hackathon](https://qnx.devpost.com/).
+
 SafeDrive-RT is an automatic emergency braking simulation. CARLA runs the road scene on Windows. A C++ controller running on QNX 8.0 decides when to brake.
 
 In the main demo, a child steps out from behind a parked van. Later, two moving cars collide and one enters the Tesla's lane. The Tesla brakes for each hazard. It then takes the right-hand exit, stops at a marked crossing, and turns left. Farther along the new street, its QNX sensor process stops replying and the controller applies the emergency brake.
