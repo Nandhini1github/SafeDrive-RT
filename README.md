@@ -6,7 +6,7 @@ SafeDrive-RT is an automatic emergency braking simulation. CARLA runs the road s
 
 The recorded drive follows a Ford Mustang through three events. It brakes for a child crossing from behind a parked van. Once the child reaches the median, two moving cars enter the left lane and collide. The Mustang brakes for the struck Audi, clears the wreck, and continues through the crosswalk into a left turn. On the new street, the QNX sensor process stops replying and the Mustang makes its final stop.
 
-[Watch the Mustang demo (MP4, 1 min 24 s)](https://github.com/Nandhini1github/SafeDrive-RT/releases/download/mustang-20261215-0142/SafeDrive-RT.mp4) · [View the telemetry](demo/mustang-20261215-0142/telemetry.csv)
+[Watch the demo (MP4, 1 min 24 s)](https://github.com/Nandhini1github/SafeDrive-RT/releases/download/mustang-20261215-0142/SafeDrive-RT.mp4) · [View the telemetry](demo/mustang-20261215-0142/telemetry.csv)
 
 ## How it works
 
