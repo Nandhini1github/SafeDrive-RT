@@ -68,9 +68,6 @@ def caption_video(folder):
             action = f"Brake {command:.0%}" if command else "Brake released"
             if row.get("qnx_ipc") == "timeout":
                 detail = "Sensor process timed out"
-            elif float(row.get("traffic_brake") or 0) > 0:
-                action = "Stopping at marked crossing"
-                detail = "Sensor responding"
             else:
                 detail = f"{row['phase']} | {row['lidar_hits']} raw lidar hits | {gap:.1f} m" if int(row["lidar_hits"]) else f"{row['phase']} | lidar corridor clear"
             subs.write(f"{i+1}\n{stamp(i)} --> {stamp(i+1)}\nQNX   {row['qnx_state']}   |   {action}\n"
