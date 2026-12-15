@@ -4,28 +4,30 @@ An Automotive & Mobility submission for the [2026 QNX Global Hackathon](https://
 
 SafeDrive-RT is an automatic emergency braking simulation. CARLA runs the road scene on Windows. A C++ controller running on QNX 8.0 decides when to brake.
 
-The 38.3-second drive follows a Ford Mustang through three events. It brakes for a child crossing from behind a parked van. Once the child reaches the median, two moving cars enter the left lane and collide. The Mustang brakes for the struck Audi, clears the wreck, and continues through the crosswalk into a left turn. On the new street, the QNX sensor process stops replying and the Mustang makes its final stop.
+The recorded drive follows a Ford Mustang through three events. It brakes for a child crossing from behind a parked van. Once the child reaches the median, two moving cars enter the left lane and collide. The Mustang brakes for the struck Audi, clears the wreck, and continues through the crosswalk into a left turn. On the new street, the QNX sensor process stops replying and the Mustang makes its final stop.
 
-[Watch with QNX captions](demo/mustang-2026-12-15/captioned.mp4) · [Download the clean camera video](https://github.com/Nandhini1github/SafeDrive-RT/releases/download/mustang-20261215-004212/Mustang-approach.mp4) · [View the telemetry](demo/mustang-2026-12-15/telemetry.csv)
+[Watch the Mustang demo (MP4, 1 min 24 s)](https://github.com/Nandhini1github/SafeDrive-RT/releases/download/mustang-20261215-0142/SafeDrive-RT.mp4) · [View the telemetry](demo/mustang-20261215-0142/telemetry.csv)
 
 ## How it works
 
-The Windows program estimates speed and obstacle clearance from raw 3D lidar scans. It sends a sample to the QNX guest for each simulation step. Inside QNX, the controller requests the reading from a separate process using `MsgSend`, `MsgReceive`, and `MsgReply`. A predictive controller selects a brake command and CARLA applies it. The final event pauses the QNX sensor process. CARLA keeps producing scans, but the controller times out waiting for its reply and enters `FAULT`.
+CARLA actor positions and collision events stage and check the scene. The Windows program estimates speed and obstacle clearance from raw 3D lidar scans. It sends the lidar-derived speed, clearance and hit count over SSH to the QNX guest for each simulation step. Inside QNX, the controller requests the reading from a separate process using `MsgSend`, `MsgReceive`, and `MsgReply`. A predictive controller selects a brake command and CARLA applies it. The final event pauses the QNX sensor process. CARLA keeps producing scans, but the controller times out waiting for its reply and enters `FAULT`.
 
-The guest logs decisions with `slog2`. The camera recording and CSV let you compare what happened on the road with the command from QNX. Stopping distances and timing measurements describe this simulation in QEMU.
+The guest logs decisions with `slog2`. The desktop recording shows CARLA and the live QNX log side by side. Stopping distances and timing measurements describe this simulation in QEMU.
 
 ### Recorded drive
 
-| Simulation time | What happens |
+| Simulation time | Result |
 | --- | --- |
-| 3.9 s | The Mustang brakes for the child. The left lane is clear. |
-| 6.5 to 8.7 s | The child reaches the median curb. The two traffic cars then enter from behind the camera. |
-| 12.8 s | The struck Audi moves into the Mustang's path. QNX commands braking. |
-| 27.0 to 32.4 s | The Mustang turns left while QNX reports `SAFE`. The crosswalk stripes remain visible. The roadside stop sign is hidden and an asphalt patch covers the painted STOP. |
-| 36.0 s | The sensor process pauses 18.40 m beyond the turn. At a lidar-estimated 11.9 mph, QNX detects a timeout, enters `FAULT`, and commands full braking. |
-| 38.2 s | The Mustang is stationary with the fault still active. |
+| 3.9 s | The child emerges from behind the van. QNX commands full braking at 18.2 mph with 8.50 m of lidar clearance. |
+| 6.0 to 8.7 s | The Mustang is stopped. The child reaches the median at 6.5 s. Braking releases at 8.6 s, and the two traffic cars enter the left lane at 8.7 s. |
+| 12.8 to 15.0 s | After the crash, QNX commands 50% braking at 19.3 mph. The command reaches 100% at 13.6 s. The Mustang is stopped by 15.0 s. |
+| 17.6 to 36.0 s | QNX releases the brake. The Mustang clears the wreck, takes the right exit and turns left onto the new street. |
+| 36.2 s | The sensor process pauses 18.23 m past the turn. At 11.8 mph the request times out. QNX enters `FAULT` and commands 100% braking. |
+| 38.0 s | QNX logs 0.0 mph with the fault still active. The drive passes its checks and ends after 384 steps. |
 
-CARLA recorded contact between the two traffic cars and zero vehicle-pedestrian collisions. The traffic movements are scripted. CARLA's actor positions and collision events stage and check the scene. QNX receives speed, clearance, and hit count derived from the Mustang's lidar. [CARLA recorder log](demo/mustang-2026-12-15/carla.log) · [Timed captions](demo/mustang-2026-12-15/readings.srt)
+The published CSV contains all 47 decision samples written by the QNX logger during this live run. The controller logs every tenth step and whenever the state or brake command changes. Each step represents 0.1 seconds of simulation time. The recording follows the desktop clock. Speed, input gap and hit count come from the Windows lidar processing. The IPC column shows whether the sensor process replied inside QNX. Brake values in this CSV are percentages.
+
+[QNX controller log](demo/mustang-20261215-0142/qnx.log) · [Scenario events and pass result](demo/mustang-20261215-0142/drive.log)
 
 ## Build and run
 
@@ -66,7 +68,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Watch-QNX.ps1
 .\build\carla-env\Scripts\python.exe -Bu .\carla_mustang.py --scenario sensor-outage
 ~~~
 
-Each recording has its own `build/Mustang-sensor-outage-...` folder. Open `captioned.mp4` for the road scene with brake readings, or `telemetry.csv` for the measurements. Compare the `qnx_state`, `qnx_brake`, and `qnx_ipc` columns at the final stop. The expected transition is a sensor reply while driving, followed by a timeout, `FAULT` and a full brake command.
+Add `--live` to run the same drive with the QNX log viewer and an external screen recorder, as in the published video. For an in-simulator camera recording and per-step CSV, run the command above without that flag.
+
+Each camera recording has its own `build/Mustang-sensor-outage-...` folder. Open `captioned.mp4` for the road scene with brake readings, or `telemetry.csv` for the measurements. Compare the `qnx_state`, `qnx_brake`, and `qnx_ipc` columns at the final stop. The expected transition is a sensor reply while driving, followed by a timeout, `FAULT` and a full brake command.
 
 ## Source files
 

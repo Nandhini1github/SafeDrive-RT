@@ -1,0 +1,51 @@
+Dec 15 06:42:31.374             safedrive.11120677                           0  -----ONLINE-----
+Dec 15 06:42:31.375             safedrive.11120677           controller*     0  Drive started | controller PID 11120677 | sensor PID 11124774
+Dec 15 06:42:32.310             safedrive.11120677           controller      1  step 0 | SAFE | 0.0 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:42:34.146             safedrive.11120677           controller      1  step 10 | SAFE | 4.5 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:42:36.130             safedrive.11120677           controller      1  step 20 | SAFE | 9.7 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:42:37.997             safedrive.11120677           controller      1  step 30 | SAFE | 15.0 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:42:39.524             safedrive.11120677           controller      1  step 39 | BRAKE | 18.2 mph | input 8.50 m | hits 38 | brake 100% | mpc | IPC reply
+Dec 15 06:42:39.702             safedrive.11120677           controller      1  step 40 | BRAKE | 18.1 mph | input 7.63 m | hits 72 | brake 100% | mpc | IPC reply
+Dec 15 06:42:40.306             safedrive.11120677           controller      1  step 43 | BRAKE | 12.9 mph | input 5.66 m | hits 121 | brake 75% | mpc | IPC reply
+Dec 15 06:42:41.166             safedrive.11120677           controller      1  step 48 | BRAKE | 6.6 mph | input 3.56 m | hits 245 | brake 50% | mpc | IPC reply
+Dec 15 06:42:41.549             safedrive.11120677           controller      1  step 50 | BRAKE | 4.6 mph | input 50.00 m | hits 0 | brake 100% | hold | IPC reply
+Dec 15 06:42:43.141             safedrive.11120677           controller      1  step 60 | BRAKE | 0.0 mph | input 50.00 m | hits 0 | brake 100% | hold | IPC reply
+Dec 15 06:42:44.571             safedrive.11120677           controller      1  step 70 | BRAKE | 0.0 mph | input 50.00 m | hits 0 | brake 100% | hold | IPC reply
+Dec 15 06:42:46.053             safedrive.11120677           controller      1  step 80 | BRAKE | 0.0 mph | input 50.00 m | hits 0 | brake 100% | hold | IPC reply
+Dec 15 06:42:46.958             safedrive.11120677           controller      1  step 86 | SAFE | 0.0 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:42:47.657             safedrive.11120677           controller      1  step 90 | SAFE | 1.8 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:42:49.513             safedrive.11120677           controller      1  step 100 | SAFE | 6.8 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:42:51.273             safedrive.11120677           controller      1  step 110 | SAFE | 11.8 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:42:52.937             safedrive.11120677           controller      1  step 120 | SAFE | 17.4 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:42:54.373             safedrive.11120677           controller      1  step 128 | BRAKE | 19.3 mph | input 19.78 m | hits 12 | brake 50% | mpc | IPC reply
+Dec 15 06:42:54.815             safedrive.11120677           controller      1  step 130 | BRAKE | 17.3 mph | input 17.78 m | hits 28 | brake 50% | mpc | IPC reply
+Dec 15 06:42:56.059             safedrive.11120677           controller      1  step 136 | BRAKE | 11.5 mph | input 50.00 m | hits 0 | brake 100% | hold | IPC reply
+Dec 15 06:42:56.939             safedrive.11120677           controller      1  step 140 | BRAKE | 5.1 mph | input 50.00 m | hits 0 | brake 100% | hold | IPC reply
+Dec 15 06:42:58.756             safedrive.11120677           controller      1  step 150 | BRAKE | 0.0 mph | input 50.00 m | hits 0 | brake 100% | hold | IPC reply
+Dec 15 06:43:00.324             safedrive.11120677           controller      1  step 160 | BRAKE | 0.0 mph | input 50.00 m | hits 0 | brake 100% | hold | IPC reply
+Dec 15 06:43:01.828             safedrive.11120677           controller      1  step 170 | BRAKE | 0.0 mph | input 50.00 m | hits 0 | brake 100% | hold | IPC reply
+Dec 15 06:43:02.718             safedrive.11120677           controller      1  step 176 | SAFE | 0.0 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:03.524             safedrive.11120677           controller      1  step 180 | SAFE | 1.4 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:05.651             safedrive.11120677           controller      1  step 190 | SAFE | 5.0 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:07.690             safedrive.11120677           controller      1  step 200 | SAFE | 6.4 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:09.709             safedrive.11120677           controller      1  step 210 | SAFE | 7.3 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:11.752             safedrive.11120677           controller      1  step 220 | SAFE | 8.1 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:13.940             safedrive.11120677           controller      1  step 230 | SAFE | 8.2 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:16.163             safedrive.11120677           controller      1  step 240 | SAFE | 8.3 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:18.226             safedrive.11120677           controller      1  step 250 | SAFE | 9.5 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:20.362             safedrive.11120677           controller      1  step 260 | SAFE | 10.2 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:22.606             safedrive.11120677           controller      1  step 270 | SAFE | 10.7 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:25.007             safedrive.11120677           controller      1  step 280 | SAFE | 10.8 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:27.463             safedrive.11120677           controller      1  step 290 | SAFE | 10.7 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:29.969             safedrive.11120677           controller      1  step 300 | SAFE | 10.7 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:32.519             safedrive.11120677           controller      1  step 310 | SAFE | 10.4 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:34.883             safedrive.11120677           controller      1  step 320 | SAFE | 10.7 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:37.427             safedrive.11120677           controller      1  step 330 | SAFE | 10.9 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:39.563             safedrive.11120677           controller      1  step 340 | SAFE | 10.8 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:41.489             safedrive.11120677           controller      1  step 350 | SAFE | 11.5 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:43.329             safedrive.11120677           controller      1  step 360 | SAFE | 11.8 mph | input 50.00 m | hits 0 | brake 0% | cruise | IPC reply
+Dec 15 06:43:43.670             safedrive.11120677           controller      0  Sensor process paused | waiting for IPC timeout
+Dec 15 06:43:43.712             safedrive.11120677           controller      1  step 362 | FAULT | 11.8 mph | input 50.00 m | hits 0 | brake 100% | fault | IPC timeout
+Dec 15 06:43:45.455             safedrive.11120677           controller      1  step 370 | FAULT | 0.3 mph | input 50.00 m | hits 0 | brake 100% | fault | IPC timeout
+Dec 15 06:43:47.362             safedrive.11120677           controller      1  step 380 | FAULT | 0.0 mph | input 50.00 m | hits 0 | brake 100% | fault | IPC timeout
+Dec 15 06:43:47.892             safedrive.11120677           controller      0  Drive ended | 384 steps processed

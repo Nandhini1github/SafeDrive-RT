@@ -1,0 +1,27 @@
+QNX controller PID 11120677 sensor PID 11124774
+Ego: vehicle.ue4.ford.mustang, lidar mount 2.42 m forward
+0 crossing 0.0 50.0 0 SAFE 0.0
+20 crossing 4.36 50.0 0 SAFE -0.0
+40 crossing 8.1 7.63 72 BRAKE -0.1
+60 crossing 0.0 50.0 0 BRAKE -0.1
+6.5s: child cleared the left lane at the median curb
+80 crossing 0.0 50.0 0 BRAKE -0.1
+8.7s: both moving cars enter the left lane
+100 approach crash 3.05 50.0 0 SAFE 0.1
+120 approach crash 7.79 50.0 0 SAFE 0.2
+140 approach crash 2.28 50.0 0 BRAKE 0.2
+15.6s: right-hand exit measured in lidar
+160 turn right 0.0 50.0 0 BRAKE -0.0
+180 turn right 0.61 50.0 0 SAFE 0.0
+200 turn right 2.87 50.0 0 SAFE 2.7
+220 turn right 3.6 50.0 0 SAFE 41.7
+240 turn right 3.73 50.0 0 SAFE 84.6
+260 exit street 4.55 50.0 0 SAFE 90.6
+280 turn left 4.81 50.0 0 SAFE 90.4
+300 turn left 4.78 50.0 0 SAFE 64.4
+320 turn left 4.77 50.0 0 SAFE 15.1
+340 after left turn 4.81 50.0 0 SAFE 1.0
+360 after left turn 5.29 50.0 0 SAFE 1.0
+36.2s: fault injected 18.23 m after completing the left turn
+380 sensor fault 0.0 50.0 0 FAULT 0.4
+PASS: crossing, left turn, 18.23 m on the new street, QNX fault stop
